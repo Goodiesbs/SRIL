@@ -1,0 +1,2110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000">
+  <title>SRIL - Sistema de Recepción y Control</title>
+  <script>
+    /* Tema antes del primer pintado (evita parpadeo). Oscuro por defecto; preferencia en localStorage 'sril_theme'. */
+    (function () {
+      var t = 'dark';
+      try { var s = localStorage.getItem('sril_theme'); if (s === 'light' || s === 'dark') t = s; } catch (e) {}
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <style>
+    /* =========================================================
+       SRIL · Sistema visual industrial (neubrutalismo sutil)
+       - Sombras duras sin desenfoque, bordes de 2px, 2 radios.
+       - Tema oscuro por defecto + tema claro con botón (preferencia: sril_theme).
+       - Sin fuentes ni librerías externas: funciona 100% offline.
+       ========================================================= */
+    :root {
+      color-scheme: dark;
+
+      /* ---- Tema OSCURO (predeterminado: alta legibilidad en planta) ---- */
+      --bg: #0C0F13;
+      --surface: #161A20;
+      --surface-2: #1E242C;
+      --ink: #F4F1E8;
+      --ink-2: #D0D4DB;
+      --ink-3: #A3ACB8;
+      --line: #5B6676;
+      --line-soft: #333B46;
+      --shadow: #000000;
+
+      /* Acento de marca y foco */
+      --accent: #FFC400;
+      --accent-ink: #10141A;
+      --focus: #8AB8FF;
+
+      /* Andon (verde / amarillo / rojo) */
+      --st-ok: #2FD07A;
+      --st-soon: #FFB800;
+      --st-bad: #FF5A4D;
+      --ok-soft: #0F3322;   --ok-ink: #7CE8AE;
+      --warn-soft: #3F3000; --warn-ink: #FFD457;
+      --bad-soft: #451613;  --bad-ink: #FFA39B;
+
+      /* Cabecera y pantallas tipo display */
+      --header-bg: #000000;
+      --header-ink: #F4F1E8;
+      --display-bg: #000000;
+      --display-ink: #FFD34D;
+      --overlay: rgba(0, 0, 0, .95);
+
+      /* Escala de espacio (base 4) */
+      --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+      /* Radios: solo dos */
+      --r-sm: 8px;
+      --r-md: 12px;
+      /* Escala tipográfica */
+      --fs-1: .75rem;    /* 12 */
+      --fs-2: .875rem;   /* 14 */
+      --fs-3: 1rem;      /* 16 */
+      --fs-4: 1.125rem;  /* 18 */
+      --fs-5: 1.375rem;  /* 22 */
+      --fs-6: 1.75rem;   /* 28 */
+      --fs-7: 2.75rem;   /* 44 */
+      /* Elevación (sombra dura) */
+      --sh: 4px 4px 0 var(--shadow);
+      --sh-press: 1px 1px 0 var(--shadow);
+
+      --nav-h: 68px;
+      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Roboto Mono", monospace;
+
+      --arrow: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%3E%3Cpath%20fill%3D%22%23F4F1E8%22%20d%3D%22M4%208h16l-8%209z%22%2F%3E%3C%2Fsvg%3E");
+    }
+
+    /* ---- Tema CLARO (luz de muelle): se activa con el botón de la cabecera ---- */
+    :root[data-theme="light"] {
+      color-scheme: light;
+
+      --bg: #E8E5DA;
+      --surface: #FFFFFF;
+      --surface-2: #F3F1E8;
+      --ink: #10141A;
+      --ink-2: #2F3742;
+      --ink-3: #4F5967;
+      --line: #10141A;
+      --line-soft: #C9C4B4;
+      --shadow: #10141A;
+
+      --focus: #0B57D0;
+
+      --st-ok: #0B8A4B;
+      --st-soon: #E59A00;
+      --st-bad: #D3261C;
+      --ok-soft: #D8F1E2;   --ok-ink: #06502A;
+      --warn-soft: #FFF0BF; --warn-ink: #5E4200;
+      --bad-soft: #FBDBD8;  --bad-ink: #85120B;
+
+      --header-bg: #10141A;
+      --display-bg: #10141A;
+      --overlay: rgba(16, 20, 26, .95);
+
+      --arrow: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%3E%3Cpath%20fill%3D%22%2310141A%22%20d%3D%22M4%208h16l-8%209z%22%2F%3E%3C%2Fsvg%3E");
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    /* Fundido corto solo mientras se cambia de tema (clase temporal puesta por JS) */
+    html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
+      transition: background-color .3s ease, color .3s ease, border-color .3s ease, box-shadow .3s ease, fill .3s ease !important;
+    }
+
+    body {
+      font-family: var(--font-ui);
+      font-size: var(--fs-3);
+      line-height: 1.4;
+      background-color: var(--bg);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + var(--s4));
+      touch-action: manipulation;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* ---------- Cabecera + Andon ---------- */
+    header {
+      background: var(--header-bg);
+      color: var(--header-ink);
+      padding: var(--s3) var(--s4);
+      padding-top: calc(var(--s3) + env(safe-area-inset-top));
+      padding-left: calc(var(--s4) + env(safe-area-inset-left));
+      padding-right: calc(var(--s4) + env(safe-area-inset-right));
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 4px solid var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--s3);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      flex: none;
+      border: 2px solid var(--header-ink);
+      border-radius: 4px;
+      background: repeating-linear-gradient(45deg, var(--accent) 0 5px, #10141A 5px 10px);
+    }
+
+    .brand-ext { display: none; }
+    @media (min-width: 410px) { .brand-ext { display: inline; } }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      flex: none;
+    }
+
+    .theme-toggle {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      color: var(--header-ink);
+      background: transparent;
+      border: 2px solid rgba(244, 241, 232, .38);
+      border-radius: var(--r-sm);
+      cursor: pointer;
+      transition: transform .08s ease-out, background-color .15s ease-out;
+    }
+
+    .theme-toggle:active { transform: translate(2px, 2px); background: rgba(255, 255, 255, .14); }
+    .theme-toggle svg { width: 22px; height: 22px; fill: currentColor; }
+    .theme-toggle .i-moon { display: none; }
+    :root[data-theme="light"] .theme-toggle .i-sun { display: none; }
+    :root[data-theme="light"] .theme-toggle .i-moon { display: block; }
+
+    header h1 {
+      font-size: var(--fs-2);
+      font-weight: 900;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .andon-badge {
+      --c: var(--st-ok);
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      min-width: 0;
+      flex: none;
+      padding: 6px var(--s2);
+      border: 2px solid var(--c);
+      border-radius: var(--r-sm);
+      background: rgba(255, 255, 255, .06);
+      color: var(--header-ink);
+      font: 700 var(--fs-1)/1.2 var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+
+    .andon-badge.ok   { --c: #2FD07A; }
+    .andon-badge.soon { --c: #FFB800; }
+    .andon-badge.bad  { --c: #FF5A4D; }
+
+    #andon-dot {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--c);
+    }
+
+    .andon-badge.bad #andon-dot::after,
+    .andon-badge.soon #andon-dot::after {
+      content: "";
+      position: absolute;
+      inset: -5px;
+      border-radius: 50%;
+      border: 2px solid var(--c);
+      animation: andon-ring 1.6s ease-out infinite;
+    }
+
+    @keyframes andon-ring {
+      from { transform: scale(.55); opacity: .95; }
+      to   { transform: scale(1.25); opacity: 0; }
+    }
+
+    #andon-text { white-space: nowrap; }
+
+    main {
+      padding: var(--s3);
+      padding-left: calc(var(--s3) + env(safe-area-inset-left));
+      padding-right: calc(var(--s3) + env(safe-area-inset-right));
+      flex: 1;
+      max-width: 600px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ---------- Tarjetas ---------- */
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--line);
+      border-radius: var(--r-md);
+      padding: var(--s4);
+      margin-bottom: var(--s4);
+      box-shadow: var(--sh);
+    }
+
+    .card h2 {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+      font-size: var(--fs-4);
+      font-weight: 900;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-bottom: var(--s4);
+      padding-bottom: var(--s3);
+      border-bottom: 2px solid var(--line);
+    }
+
+    .card h2::before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      flex: none;
+      background: var(--accent);
+      border: 2px solid var(--line);
+    }
+
+    /* ---------- Formulario ---------- */
+    .form-group { margin-bottom: var(--s5); }
+
+    .form-group label:not(.checkbox-tile),
+    .field-label {
+      display: block;
+      margin-bottom: var(--s2);
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .req-note { color: var(--bad-ink); }
+
+    .form-control {
+      width: 100%;
+      height: 56px;
+      padding: 0 var(--s4);
+      font: 600 var(--fs-4)/1.3 var(--font-ui);   /* 18px: iOS no hace zoom al enfocar */
+      border: 2px solid var(--line);
+      border-radius: var(--r-md);
+      background-color: var(--surface-2);
+      color: var(--ink);
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .form-control::placeholder { color: var(--ink-3); opacity: 1; }
+
+    .form-control:focus {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+      background-color: var(--surface);
+    }
+
+    select.form-control {
+      background-image: var(--arrow);
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 22px;
+      padding-right: 48px;
+      text-overflow: ellipsis;
+    }
+
+    textarea.form-control {
+      height: auto;
+      min-height: 112px;
+      padding: var(--s3) var(--s4);
+      resize: vertical;
+    }
+
+    /* Campos automáticos: aspecto de display de planta */
+    .auto-field {
+      height: auto;
+      min-height: 56px;
+      padding: var(--s2) var(--s3);
+      display: flex;
+      align-items: center;
+      background-color: var(--display-bg);
+      color: var(--display-ink);
+      font: 700 var(--fs-2)/1.25 var(--font-mono);
+      letter-spacing: .02em;
+      border-color: var(--line);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .auto-field.st-ok   { box-shadow: inset 8px 0 0 #2FD07A; padding-left: var(--s5); }
+    .auto-field.st-soon { box-shadow: inset 8px 0 0 #FFB800; padding-left: var(--s5); }
+    .auto-field.st-bad  { box-shadow: inset 8px 0 0 #FF5A4D; padding-left: var(--s5); }
+
+    .row-2col {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--s3);
+    }
+
+    /* Contadores */
+    .counter-box {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr) 48px;
+      height: 60px;
+      background: var(--surface-2);
+      border: 2px solid var(--line);
+      border-radius: var(--r-md);
+      overflow: hidden;
+    }
+
+    .counter-btn {
+      background: var(--surface);
+      color: var(--ink);
+      border: none;
+      font: 900 var(--fs-6)/1 var(--font-ui);
+      cursor: pointer;
+      transition: background-color .08s ease-out;
+    }
+
+    .counter-btn:first-child { border-right: 2px solid var(--line); }
+    .counter-btn:last-child  { border-left: 2px solid var(--line); }
+
+    .counter-btn:active {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .counter-input {
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--ink);
+      text-align: center;
+      font: 900 1.5rem/1 var(--font-ui);
+      font-variant-numeric: tabular-nums;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    .counter-input::-webkit-outer-spin-button,
+    .counter-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+    .counter-input:focus { outline: none; background: var(--surface); box-shadow: inset 0 -4px 0 var(--focus); }
+
+    /* Incidencias */
+    .incidencias-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--s3);
+    }
+
+    .checkbox-tile {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+      min-height: 60px;
+      padding: var(--s2) var(--s3);
+      border: 2px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: var(--fs-3);
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .checkbox-tile input {
+      width: 28px;
+      height: 28px;
+      flex: none;
+      accent-color: var(--st-bad);
+    }
+
+    .checkbox-tile:has(input:checked) {
+      background: var(--bad-soft);
+      border-color: var(--st-bad);
+      color: var(--bad-ink);
+      box-shadow: inset 6px 0 0 var(--st-bad);
+    }
+
+    .checkbox-tile:active { transform: translate(2px, 2px); }
+
+    /* Foto */
+    .foto-upload-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 72px;
+      padding: var(--s4);
+      border: 3px dashed var(--line);
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .foto-upload-container:active { background: var(--accent); color: var(--accent-ink); }
+
+    .foto-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s3);
+      font-size: var(--fs-3);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+    }
+
+    .foto-cta svg { width: 28px; height: 28px; fill: currentColor; flex: none; }
+
+    .preview-wrap { text-align: center; margin-top: var(--s3); }
+    .preview-wrap br { display: none; }
+
+    .preview-img {
+      display: block;
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      margin: 0 auto var(--s3);
+      border: 2px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+    }
+
+    /* ---------- Botones ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 60px;
+      padding: 0 var(--s4);
+      font: 900 var(--fs-3)/1.15 var(--font-ui);
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      border: 2px solid var(--line);
+      border-radius: var(--r-md);
+      box-shadow: var(--sh);
+      cursor: pointer;
+      transition: transform .08s ease-out, box-shadow .08s ease-out;
+    }
+
+    .btn:active {
+      transform: translate(3px, 3px);
+      box-shadow: var(--sh-press);
+    }
+
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-outline { background: var(--surface); color: var(--ink); }
+    .row-2col .btn { font-size: var(--fs-2); }
+
+    .btn-danger-sm {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 var(--s4);
+      background: var(--bad-soft);
+      color: var(--bad-ink);
+      border: 2px solid var(--st-bad);
+      border-radius: var(--r-md);
+      font: 800 var(--fs-2)/1.15 var(--font-ui);
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .btn-danger-sm:active { background: var(--st-bad); color: #fff; }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 84px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-24px);
+      background: var(--display-bg);
+      color: #F4F1E8;
+      padding: var(--s3) var(--s5);
+      border: 2px solid var(--accent);
+      border-radius: var(--r-md);
+      box-shadow: var(--sh);
+      font-size: var(--fs-3);
+      font-weight: 700;
+      line-height: 1.3;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease-out, transform .2s ease-out;
+      z-index: 1000;
+      width: 92%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---------- Chips ---------- */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 2px 10px;
+      border: 2px solid var(--line);
+      border-radius: var(--r-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font: 700 var(--fs-1)/1.2 var(--font-mono);
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .chip-ok   { background: var(--ok-soft);   color: var(--ok-ink);   border-color: var(--st-ok); }
+    .chip-soon { background: var(--warn-soft); color: var(--warn-ink); border-color: var(--st-soon); }
+    .chip-bad  { background: var(--bad-soft);  color: var(--bad-ink);  border-color: var(--st-bad); }
+
+    /* ---------- Historial ---------- */
+    .record-card {
+      --st: var(--st-ok);
+      margin-bottom: var(--s4);
+      padding: var(--s3) var(--s3) var(--s3) var(--s4);
+      background: var(--surface-2);
+      border: 2px solid var(--line);
+      border-left: 10px solid var(--st);
+      border-radius: var(--r-md);
+    }
+
+    .record-card:last-child { margin-bottom: 0; }
+    .record-card.st-soon { --st: var(--st-soon); }
+    .record-card.st-bad  { --st: var(--st-bad); }
+
+    .record-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--s2);
+      margin-bottom: var(--s2);
+    }
+
+    .record-time {
+      font: 700 var(--fs-2)/1.2 var(--font-mono);
+      color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .record-title {
+      font-size: var(--fs-5);
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: .01em;
+      color: var(--ink);
+      margin-bottom: var(--s3);
+      overflow-wrap: anywhere;
+    }
+
+    .record-metrics {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--s2);
+      margin-bottom: var(--s3);
+    }
+
+    .metric {
+      padding: var(--s2) var(--s3);
+      background: var(--surface);
+      border: 2px solid var(--line);
+      border-radius: var(--r-sm);
+    }
+
+    .metric-val {
+      display: block;
+      font-size: var(--fs-6);
+      font-weight: 900;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-lbl {
+      display: block;
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .record-shift {
+      font: 700 var(--fs-2)/1.3 var(--font-mono);
+      color: var(--ink);
+      margin-bottom: var(--s2);
+    }
+
+    .record-flags,
+    .record-inc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s2);
+      margin-bottom: var(--s3);
+    }
+
+    .record-card > :last-child { margin-bottom: 0; }
+
+    .tag-incidencia {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 2px 10px;
+      background: var(--bad-soft);
+      color: var(--bad-ink);
+      border: 2px solid var(--st-bad);
+      border-radius: var(--r-sm);
+      font-size: var(--fs-2);
+      font-weight: 800;
+    }
+
+    .tag-ok-inline {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 2px 10px;
+      background: var(--ok-soft);
+      color: var(--ok-ink);
+      border: 2px solid var(--st-ok);
+      border-radius: var(--r-sm);
+      font-size: var(--fs-2);
+      font-weight: 800;
+    }
+
+    .sync-ok     { background: var(--ok-soft);   color: var(--ok-ink);   border-color: var(--st-ok); }
+    .sync-pending { background: var(--warn-soft); color: var(--warn-ink); border-color: var(--st-soon); }
+
+    .record-note {
+      padding: var(--s2) var(--s3);
+      margin-bottom: var(--s3);
+      background: var(--surface);
+      border-left: 4px solid var(--line);
+      font-size: var(--fs-3);
+      line-height: 1.35;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .record-note b {
+      display: block;
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .record-photo {
+      display: flex;
+      align-items: center;
+      gap: var(--s3);
+      margin-top: var(--s3);
+    }
+
+    .record-photo img {
+      width: 88px;
+      height: 88px;
+      object-fit: cover;
+      border: 2px solid var(--line);
+      border-radius: var(--r-sm);
+      background: var(--surface);
+    }
+
+    .record-photo figcaption {
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .empty-state {
+      padding: var(--s8) var(--s4);
+      text-align: center;
+      border: 2px dashed var(--line);
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      color: var(--ink-2);
+      font-weight: 700;
+    }
+
+    /* ---------- Dashboard ---------- */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--s3);
+      margin-bottom: var(--s4);
+    }
+
+    .kpi-card {
+      padding: var(--s3) var(--s4) var(--s3);
+      background: var(--surface-2);
+      border: 2px solid var(--line);
+      border-top: 10px solid var(--accent);
+      border-radius: var(--r-md);
+    }
+
+    .kpi-card.kpi-alert { border-top-color: var(--st-bad); }
+
+    .kpi-val {
+      font-size: var(--fs-7);
+      font-weight: 900;
+      line-height: 1.05;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-card.kpi-alert .kpi-val { color: var(--bad-ink); }
+
+    .kpi-label {
+      margin-top: var(--s1);
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .spotlight {
+      margin-bottom: var(--s3);
+      padding: var(--s3) var(--s4);
+      background: var(--surface-2);
+      border: 2px solid var(--line);
+      border-left: 10px solid var(--accent);
+      border-radius: var(--r-md);
+    }
+
+    .spotlight:last-child { margin-bottom: 0; }
+    .spotlight-bad { border-left-color: var(--st-bad); }
+
+    .spotlight h3 {
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+      margin-bottom: var(--s1);
+    }
+
+    .spotlight p {
+      font-size: var(--fs-5);
+      font-weight: 900;
+      line-height: 1.2;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .spotlight-bad p { color: var(--bad-ink); }
+
+    #config-panel h2 + .row-2col,
+    #config-panel h2 + .form-group { margin-top: 0; }
+    #config-panel h2:not(:first-child) { margin-top: var(--s6); }
+
+    /* ---------- Navegación inferior ---------- */
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--surface);
+      border-top: 2px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      z-index: 100;
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s1);
+      background: transparent;
+      border: none;
+      border-left: 2px solid var(--line-soft);
+      color: var(--ink-2);
+      font: 700 var(--fs-1)/1.2 var(--font-mono);
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .nav-btn:first-child { border-left: none; }
+    .nav-btn:active { background: var(--surface-2); }
+
+    .nav-btn.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .nav-btn svg {
+      width: 26px;
+      height: 26px;
+      fill: currentColor;
+    }
+
+
+    /* ---------- Inicio · Modo Espera ---------- */
+    .standby { display: grid; gap: var(--s4); }
+
+    .standby-andon {
+      --c: var(--st-ok);
+      background: var(--surface);
+      border: 2px solid var(--line);
+      border-top: 14px solid var(--c);
+      border-radius: var(--r-md);
+      box-shadow: var(--sh);
+      padding: var(--s4);
+    }
+
+    .standby-andon.st-soon { --c: var(--st-soon); }
+    .standby-andon.st-bad  { --c: var(--st-bad); }
+
+    .standby-main {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: var(--s5);
+    }
+
+    .standby-light {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      margin: 9px;
+      border-radius: 50%;
+      background: var(--c);
+      border: 4px solid var(--line);
+    }
+
+    .standby-light::before {
+      content: "";
+      position: absolute;
+      inset: -17px;
+      border-radius: 50%;
+      border: 4px solid var(--c);
+      opacity: .38;
+    }
+
+    .standby-andon.st-soon .standby-light::after,
+    .standby-andon.st-bad .standby-light::after {
+      content: "";
+      position: absolute;
+      inset: -17px;
+      border-radius: 50%;
+      border: 4px solid var(--c);
+      animation: andon-ring 1.6s ease-out infinite;
+    }
+
+    .standby-kicker {
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .standby-title {
+      margin-top: var(--s1);
+      font: 900 var(--fs-6)/1.05 var(--font-ui);
+      letter-spacing: .02em;
+      text-transform: uppercase;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .standby-shift {
+      margin-top: var(--s2);
+      font: 700 var(--fs-2)/1.3 var(--font-mono);
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .standby-foot {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: end;
+      gap: var(--s4);
+      margin-top: var(--s4);
+      padding-top: var(--s3);
+      border-top: 2px solid var(--line-soft);
+    }
+
+    .standby-clock {
+      font: 900 var(--fs-7)/1 var(--font-mono);
+      letter-spacing: -.02em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .standby-date {
+      margin-top: var(--s1);
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .standby-next { text-align: right; min-width: 0; }
+
+    .standby-next-label {
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .standby-next-value {
+      margin-top: var(--s1);
+      font: 800 var(--fs-3)/1.25 var(--font-ui);
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .btn-hero {
+      min-height: 92px;
+      gap: var(--s3);
+      font-size: var(--fs-5);
+      letter-spacing: .06em;
+      box-shadow: 6px 6px 0 var(--shadow);
+    }
+
+    .btn-hero:active { transform: translate(5px, 5px); box-shadow: 1px 1px 0 var(--shadow); }
+    .btn-hero svg { width: 34px; height: 34px; flex: none; fill: currentColor; }
+
+    .standby-summary .kpi-val { font-size: 2.25rem; }
+
+    .standby-meta {
+      display: grid;
+      gap: var(--s2);
+      justify-items: start;
+    }
+
+    .standby-last {
+      font: 700 var(--fs-1)/1.3 var(--font-mono);
+      letter-spacing: .03em;
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+
+    #tab-registro.active > .card { animation: form-reveal .24s ease-out; }
+    @keyframes form-reveal {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* ---------- Animación de guardado (autoelevador con pallet) ---------- */
+    .save-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s5);
+      padding: var(--s6) var(--s4);
+      background: var(--overlay);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity .15s ease-out, visibility 0s linear .15s;
+    }
+
+    .save-overlay.show {
+      visibility: visible;
+      opacity: 1;
+      transition: opacity .15s ease-out;
+    }
+
+    .save-scene {
+      position: relative;
+      align-self: stretch;
+      margin: 0 calc(var(--s4) * -1);
+      height: 172px;
+      overflow: hidden;
+      background: var(--surface-2);
+      border-block: 4px solid var(--accent);
+    }
+
+    .save-road {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 24px;
+      background:
+        repeating-linear-gradient(90deg, var(--accent) 0 30px, transparent 30px 60px) center / auto 4px no-repeat,
+        var(--line-soft);
+      border-top: 3px solid var(--ink);
+    }
+
+    .save-forklift {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      width: 232px;
+      height: auto;
+      margin-left: -116px;
+      overflow: visible;
+    }
+
+    .fk-line { stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+    .fk-body   { fill: var(--accent); }
+    .fk-dark   { fill: #10141A; }
+    .fk-metal  { fill: #8C96A3; }
+    .fk-wood   { fill: #B9814A; }
+    .fk-box    { fill: #D8A45F; }
+    .fk-box2   { fill: #C28C47; }
+    .fk-tape   { fill: none; stroke: #10141A; stroke-width: 3; }
+    .fk-hat    { fill: #FFFFFF; }
+    .fk-beacon { fill: #FF8A1F; }
+    .fk-spin   { transform-box: fill-box; transform-origin: center; }
+    .fk-spoke  { stroke: #8C96A3; stroke-width: 3; stroke-linecap: round; }
+
+    .save-title {
+      position: relative;
+      align-self: stretch;
+      height: 1.3em;
+      font: 900 clamp(1.125rem, 6vw, 1.5rem)/1.3 var(--font-ui);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      text-align: center;
+      color: var(--header-ink);
+    }
+
+    .save-title span { position: absolute; inset: 0; display: block; white-space: nowrap; }
+    .save-t1 { opacity: 0; }
+    .save-t2 { opacity: 1; color: #2FD07A; }
+
+    .save-bar {
+      width: min(78%, 340px);
+      height: 14px;
+      overflow: hidden;
+      border: 2px solid var(--header-ink);
+      border-radius: 4px;
+      background: rgba(255, 255, 255, .12);
+    }
+
+    .save-bar > span {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: var(--accent);
+      transform-origin: left center;
+    }
+
+    .save-sub {
+      min-height: 1.3em;
+      max-width: 100%;
+      font: 700 var(--fs-2)/1.3 var(--font-mono);
+      letter-spacing: .04em;
+      text-align: center;
+      text-transform: uppercase;
+      color: var(--header-ink);
+      opacity: .85;
+      overflow-wrap: anywhere;
+    }
+
+    .save-overlay.run .save-forklift { animation: save-drive 1.8s linear both; }
+    .save-overlay.run .fk-spin       { animation: fk-spin .42s linear infinite; }
+    .save-overlay.run .fk-bob        { animation: fk-bob .2s ease-in-out infinite alternate; }
+    .save-overlay.run .fk-beacon     { animation: fk-blink .6s steps(1) infinite; }
+    .save-overlay.run .save-road     { animation: road-run .45s linear infinite; }
+    .save-overlay.run .save-t1       { animation: save-t1 1.8s linear both; }
+    .save-overlay.run .save-t2       { animation: save-t2 1.8s linear both; }
+    .save-overlay.run .save-bar > span { animation: save-fill 1.8s cubic-bezier(.3, .1, .3, 1) both; }
+
+    @keyframes save-drive {
+      0%   { transform: translateX(-118vw); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+      42%  { transform: translateX(-9vw);   animation-timing-function: linear; }
+      58%  { transform: translateX(9vw);    animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+      100% { transform: translateX(118vw); }
+    }
+    @keyframes fk-spin  { to { transform: rotate(360deg); } }
+    @keyframes fk-bob   { from { transform: translateY(0); } to { transform: translateY(-1.5px); } }
+    @keyframes fk-blink { 0% { opacity: 1; } 50% { opacity: .25; } }
+    @keyframes road-run { to { background-position: -60px center, 0 0; } }
+    @keyframes save-t1  { 0%, 46% { opacity: 1; } 54%, 100% { opacity: 0; } }
+    @keyframes save-t2  { 0%, 50% { opacity: 0; } 60%, 100% { opacity: 1; } }
+    @keyframes save-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+    @media (max-width: 374px) {
+      header { gap: var(--s2); padding-left: calc(var(--s3) + env(safe-area-inset-left)); padding-right: calc(var(--s3) + env(safe-area-inset-right)); }
+      .andon-badge { font-size: .6875rem; gap: 6px; padding: 5px 6px; }
+      .nav-btn { font-size: .6875rem; letter-spacing: 0; }
+    }
+
+    @media (max-width: 359px) {
+      .btn-hero { font-size: var(--fs-4); letter-spacing: .04em; }
+      .kpi-val { font-size: var(--fs-6); }
+      header h1 { font-size: .8125rem; letter-spacing: .02em; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after,
+      html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>SRIL<span class="brand-ext"> Industrial</span></h1>
+    </div>
+    <div class="header-right">
+      <div id="andon-status" class="andon-badge ok" role="status">
+        <span id="andon-dot" aria-hidden="true"></span> <span id="andon-text">Operativo</span>
+      </div>
+      <button type="button" id="btn-theme" class="theme-toggle" aria-label="Cambiar a modo claro" title="Modo claro / oscuro">
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">Notificación</div>
+
+  <!-- Animación de guardado: puramente visual, la confirmación la anuncia el toast -->
+  <div id="save-overlay" class="save-overlay" aria-hidden="true">
+    <div class="save-scene">
+      <svg class="save-forklift" viewBox="0 0 250 130" focusable="false">
+        <g class="fk-bob">
+          <!-- carga: pallet + cajas sobre las horquillas -->
+          <rect class="fk-box fk-line" x="174" y="58" width="32" height="38"/>
+          <rect class="fk-box2 fk-line" x="208" y="70" width="30" height="26"/>
+          <path class="fk-tape" d="M174 77h32M190 58v38M208 83h30"/>
+          <rect class="fk-wood fk-line" x="168" y="96" width="76" height="8"/>
+          <rect class="fk-wood fk-line" x="171" y="104" width="12" height="5"/>
+          <rect class="fk-wood fk-line" x="200" y="104" width="12" height="5"/>
+          <rect class="fk-wood fk-line" x="229" y="104" width="12" height="5"/>
+          <!-- horquillas y mástil -->
+          <rect class="fk-dark fk-line" x="162" y="109" width="84" height="5"/>
+          <rect class="fk-dark fk-line" x="154" y="22" width="9" height="94"/>
+          <!-- carrocería -->
+          <path class="fk-body fk-line" d="M22 104V76Q22 64 34 64H154V104Z"/>
+          <!-- cabina: parante trasero, delantero, techo, asiento y operario -->
+          <path class="fk-dark" d="M64 64V24h6v40zM122 64V24h6v40z"/>
+          <rect class="fk-dark fk-line" x="54" y="17" width="82" height="8" rx="3"/>
+          <rect class="fk-beacon" x="90" y="8" width="12" height="9" rx="2"/>
+          <path class="fk-dark" d="M72 64V52h26v12z"/>
+          <path class="fk-dark" d="M76 52V46Q76 41 82 41H96Q102 41 102 46V52z"/>
+          <circle class="fk-dark" cx="90" cy="32" r="8"/>
+          <path class="fk-hat" d="M81 31a9 9 0 0 1 18 0z"/>
+          <!-- ruedas -->
+          <g transform="translate(52 106)">
+            <circle class="fk-dark fk-line" r="13"/>
+            <g class="fk-spin"><path class="fk-spoke" d="M-8 0H8M0 -8V8"/></g>
+          </g>
+          <g transform="translate(136 100)">
+            <circle class="fk-dark fk-line" r="19"/>
+            <g class="fk-spin"><path class="fk-spoke" d="M-12 0H12M0 -12V12"/></g>
+            <circle class="fk-metal" r="4"/>
+          </g>
+        </g>
+      </svg>
+      <div class="save-road"></div>
+    </div>
+    <div class="save-title"><span class="save-t1">Procesando registro…</span><span class="save-t2">✓ Registro guardado</span></div>
+    <div class="save-bar"><span></span></div>
+    <div id="save-sub" class="save-sub"></div>
+  </div>
+
+  <main>
+    <!-- TAB 0: INICIO · MODO ESPERA -->
+    <section id="tab-inicio" class="tab-content active">
+      <div class="standby">
+        <div id="standby-andon" class="standby-andon st-ok">
+          <div class="standby-main">
+            <div class="standby-light" aria-hidden="true"></div>
+            <div>
+              <div class="standby-kicker">Modo espera</div>
+              <div id="standby-title" class="standby-title">Listo para operar</div>
+              <div id="standby-shift" class="standby-shift">--</div>
+            </div>
+          </div>
+          <div class="standby-foot">
+            <div>
+              <div id="standby-clock" class="standby-clock">--:--</div>
+              <div id="standby-date" class="standby-date">--</div>
+            </div>
+            <div class="standby-next">
+              <div id="standby-next-label" class="standby-next-label">--</div>
+              <div id="standby-next-value" class="standby-next-value">--</div>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="btn-nueva-recepcion" class="btn btn-primary btn-hero">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          Nueva recepción
+        </button>
+
+        <div class="card standby-summary">
+          <h2>Resumen del día</h2>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div id="sb-recepciones" class="kpi-val">0</div>
+              <div class="kpi-label">Recepciones</div>
+            </div>
+            <div class="kpi-card">
+              <div id="sb-pallets" class="kpi-val">0</div>
+              <div class="kpi-label">Pallets</div>
+            </div>
+            <div class="kpi-card">
+              <div id="sb-racks" class="kpi-val">0</div>
+              <div class="kpi-label">Racks</div>
+            </div>
+            <div class="kpi-card kpi-alert">
+              <div id="sb-incidencias" class="kpi-val">0</div>
+              <div class="kpi-label">Incidencias</div>
+            </div>
+          </div>
+          <div class="standby-meta">
+            <span id="sb-sync" class="chip chip-ok">Todo sincronizado</span>
+            <span id="sb-last" class="standby-last">Aún no hay recepciones</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: REGISTRO -->
+    <section id="tab-registro" class="tab-content">
+      <div class="card">
+        <h2>Nueva Recepción</h2>
+
+        <form id="form-recepcion">
+          <div class="row-2col form-group">
+            <div>
+              <span class="field-label">Fecha / Hora</span>
+              <div id="auto-fechahora" class="form-control auto-field">--/-- --:--</div>
+            </div>
+            <div>
+              <span class="field-label">Turno & Bloque</span>
+              <div id="auto-turno-bloque" class="form-control auto-field">Cargando...</div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="select-porton">Portón de Recepción *</label>
+            <select id="select-porton" class="form-control" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="select-proveedor">Proveedor *</label>
+            <select id="select-proveedor" class="form-control" required></select>
+          </div>
+
+          <div class="row-2col form-group">
+            <div>
+              <label for="cant-pallets">Cant. Pallets *</label>
+              <div class="counter-box">
+                <button type="button" class="counter-btn" aria-label="Restar un pallet" onclick="adjustCount('cant-pallets', -1)">−</button>
+                <input type="number" id="cant-pallets" class="counter-input" min="0" value="0" inputmode="numeric" required>
+                <button type="button" class="counter-btn" aria-label="Sumar un pallet" onclick="adjustCount('cant-pallets', 1)">+</button>
+              </div>
+            </div>
+            <div>
+              <label for="cant-racks">Cant. Racks *</label>
+              <div class="counter-box">
+                <button type="button" class="counter-btn" aria-label="Restar un rack" onclick="adjustCount('cant-racks', -1)">−</button>
+                <input type="number" id="cant-racks" class="counter-input" min="0" value="0" inputmode="numeric" required>
+                <button type="button" class="counter-btn" aria-label="Sumar un rack" onclick="adjustCount('cant-racks', 1)">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <span class="field-label" id="lbl-incidencias">Incidencias Detectadas</span>
+            <div id="container-incidencias" class="incidencias-grid" role="group" aria-labelledby="lbl-incidencias"></div>
+          </div>
+
+          <div class="form-group">
+            <span class="field-label">Evidencia Fotográfica (Divergencias)</span>
+            <div class="foto-upload-container" onclick="document.getElementById('input-foto').click()">
+              <span class="foto-cta">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+                Tomar Foto o Adjuntar Imagen
+              </span>
+              <input type="file" id="input-foto" accept="image/*" capture="environment" style="display: none;">
+            </div>
+            <div id="preview-container" class="preview-wrap" style="display: none;">
+              <img id="img-preview" class="preview-img" src="" alt="Vista previa">
+              <br>
+              <button type="button" id="btn-remove-foto" class="btn-danger-sm">Eliminar foto</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="input-observaciones">Observaciones <span id="obs-required-lbl" class="req-note" style="display:none;">* (Obligatorio por 'Otro')</span></label>
+            <textarea id="input-observaciones" class="form-control" placeholder="Añada detalles relevantes..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary">GUARDAR Y SINCRONIZAR</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: HISTORIAL -->
+    <section id="tab-historial" class="tab-content">
+      <div class="card">
+        <h2>Historial y Sincronización</h2>
+        <div class="form-group">
+          <button type="button" id="btn-sync-manual" class="btn btn-outline">Sincronizar pendientes con la nube</button>
+        </div>
+        <div class="form-group">
+          <input type="text" id="filtro-historial" class="form-control" placeholder="Buscar proveedor o portón..." autocomplete="off" aria-label="Buscar proveedor o portón">
+        </div>
+        <div id="lista-historial"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-content">
+      <div class="card">
+        <h2>Dashboard de Gestión</h2>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div id="kpi-total-recepciones" class="kpi-val">0</div>
+            <div class="kpi-label">Recepciones</div>
+          </div>
+          <div class="kpi-card">
+            <div id="kpi-total-pallets" class="kpi-val">0</div>
+            <div class="kpi-label">Pallets</div>
+          </div>
+          <div class="kpi-card">
+            <div id="kpi-total-racks" class="kpi-val">0</div>
+            <div class="kpi-label">Racks</div>
+          </div>
+          <div class="kpi-card kpi-alert">
+            <div id="kpi-total-incidencias" class="kpi-val">0</div>
+            <div class="kpi-label">Incidencias</div>
+          </div>
+        </div>
+
+        <div class="spotlight spotlight-bad">
+          <h3>Incidencia Más Frecuente</h3>
+          <p id="kpi-top-incidencia">-</p>
+        </div>
+
+        <div class="spotlight">
+          <h3>Proveedor con Más Incidencias</h3>
+          <p id="kpi-top-proveedor-inc">-</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CONFIGURACIÓN -->
+    <section id="tab-config" class="tab-content">
+      <div class="card">
+        <h2>Configuración & Datos</h2>
+        <div id="pin-block">
+          <div class="form-group">
+            <label for="input-pin">Ingrese PIN de Acceso</label>
+            <input type="password" id="input-pin" class="form-control" placeholder="****" maxlength="8">
+          </div>
+          <button id="btn-valida-pin" class="btn btn-primary">INGRESAR</button>
+        </div>
+
+        <div id="config-panel" style="display: none;">
+          <h2>Exportación</h2>
+          <div class="row-2col form-group">
+            <button id="btn-export-csv" class="btn btn-outline">Exportar CSV</button>
+            <button id="btn-export-json" class="btn btn-outline">Exportar JSON</button>
+          </div>
+
+          <h2>Catálogos</h2>
+          <div class="form-group">
+            <label for="cfg-proveedores">Proveedores (1 por línea)</label>
+            <textarea id="cfg-proveedores" class="form-control" style="min-height: 140px;"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="cfg-portones">Portones (1 por línea)</label>
+            <textarea id="cfg-portones" class="form-control" style="min-height: 96px;"></textarea>
+          </div>
+          <button id="btn-save-cfg" class="btn btn-primary">GUARDAR CAMBIOS</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="tab-inicio">
+      <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      Inicio
+    </button>
+    <button class="nav-btn" data-tab="tab-registro">
+      <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+      Registro
+    </button>
+    <button class="nav-btn" data-tab="tab-historial">
+      <svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 7 7 7.07 7.07 0 0 1-6-3.4L5.56 17 6.07 17.5A8.93 8.93 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+      Historial
+    </button>
+    <button class="nav-btn" data-tab="tab-dashboard">
+      <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 10h2v7H7zm4-3h2v10h-2zm4 6h2v4h-2z"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-btn" data-tab="tab-config">
+      <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+      Ajustes
+    </button>
+  </nav>
+
+  <script>
+    // ==========================================
+    // CONFIGURACIÓN DE URL DE GOOGLE APPS SCRIPT
+    // ==========================================
+    const APPS_SCRIPT_URL = "PEGA_AQUÍ_TU_URL_DE_APPS_SCRIPT";
+
+    const DEFAULT_PROVEEDORES = [
+      "Yazaki Arg", "Romet", "Albano LP", "Vuteq", "Ontec", "Cibie", "Roma", "Autoneum",
+      "Maro", "Albano PAC", "Faurecia", "Denso CBA", "Cordero", "Stilo", "Metagal", "Amic",
+      "Next Print", "Famar", "Iatec", "Testori", "Novapol", "Denso CAMP", "SG", "IMM",
+      "Suefa", "Flex and Gate", "Emu", "Felko", "Ret", "Une", "Siderca"
+    ];
+
+    const DEFAULT_PORTONES = ["Portón 1", "Portón 2", "Portón 3", "Portón 4", "Portón 5"];
+    const DEFAULT_INCIDENCIAS = ["Mal apilado", "Pallet dañado", "Rack dañado", "Piezas caídas", "Piezas dañadas", "Otro"];
+
+    const HORARIOS_BLOQUES = [
+      { turno: "Mañana", bloque: "Bloque 1", inicio: "06:04", fin: "08:04" },
+      { turno: "Mañana", bloque: "Bloque 2", inicio: "08:14", fin: "10:12" },
+      { turno: "Mañana", bloque: "Bloque 3", inicio: "10:44", fin: "12:24" },
+      { turno: "Mañana", bloque: "Bloque 4", inicio: "12:34", fin: "14:34" },
+      { turno: "Tarde", bloque: "Bloque 1", inicio: "14:40", fin: "16:45" },
+      { turno: "Tarde", bloque: "Bloque 2", inicio: "16:55", fin: "18:52" },
+      { turno: "Tarde", bloque: "Bloque 3", inicio: "19:24", fin: "21:04" },
+      { turno: "Tarde", bloque: "Bloque 4", inicio: "21:14", fin: "23:14" },
+      { turno: "Noche", bloque: "Bloque 1", inicio: "23:20", fin: "01:24" },
+      { turno: "Noche", bloque: "Bloque 2", inicio: "01:34", fin: "03:40" },
+      { turno: "Noche", bloque: "Bloque 3", inicio: "03:50", fin: "05:54" }
+    ];
+
+    let currentTurnoBloque = { turno: "Fuera de Turno", bloque: "Fuera de Bloque", esValido: false };
+    let capturedImageBase64 = null;
+
+    function getStoredConfig() {
+      const cfg = localStorage.getItem('sril_config');
+      if (cfg) return JSON.parse(cfg);
+      return { proveedores: DEFAULT_PROVEEDORES, portones: DEFAULT_PORTONES, pin: "2468" };
+    }
+
+    function getStoredRecords() {
+      const recs = localStorage.getItem('sril_recepciones');
+      return recs ? JSON.parse(recs) : [];
+    }
+
+    function saveRecords(records) {
+      localStorage.setItem('sril_recepciones', JSON.stringify(records));
+    }
+
+    function adjustCount(elementId, amount) {
+      const input = document.getElementById(elementId);
+      let val = parseInt(input.value) || 0;
+      val = Math.max(0, val + amount);
+      input.value = val;
+    }
+
+    // Sincronización con Google Sheets
+    async function sincronizarConNube() {
+      if (APPS_SCRIPT_URL.includes("PEGA_AQUÍ")) {
+        showToast("⚠️ Configure la URL de Apps Script en el código");
+        return;
+      }
+
+      const records = getStoredRecords();
+      const pendientes = records.filter(r => r.estado_sincronizacion === 'PENDIENTE_LOCAL');
+
+      if (pendientes.length === 0) {
+        showToast("✅ Todo ya está sincronizado");
+        return;
+      }
+
+      showToast(`🔄 Sincronizando ${pendientes.length} registros...`);
+      let sincronizadosCount = 0;
+
+      for (let r of pendientes) {
+        try {
+          await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(r)
+          });
+          r.estado_sincronizacion = 'SINCRONIZADO';
+          sincronizadosCount++;
+        } catch (err) {
+          console.error("Error al sincronizar registro:", err);
+        }
+      }
+
+      saveRecords(records);
+      renderHistorial();
+      showToast(`✅ Sincronizados ${sincronizadosCount} registros con éxito`);
+    }
+
+    document.getElementById('btn-sync-manual').addEventListener('click', sincronizarConNube);
+
+    // Cámara
+    document.getElementById('input-foto').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 600;
+          const scaleSize = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH;
+          canvas.height = img.height * scaleSize;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          capturedImageBase64 = canvas.toDataURL('image/jpeg', 0.7);
+          
+          document.getElementById('img-preview').src = capturedImageBase64;
+          document.getElementById('preview-container').style.display = 'block';
+        }
+        img.src = event.target.result;
+      }
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btn-remove-foto').addEventListener('click', () => {
+      capturedImageBase64 = null;
+      document.getElementById('input-foto').value = '';
+      document.getElementById('preview-container').style.display = 'none';
+    });
+
+    // Navegación
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetTab = btn.getAttribute('data-tab');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(targetTab).classList.add('active');
+        if(targetTab === 'tab-historial') renderHistorial();
+        if(targetTab === 'tab-dashboard') renderDashboard();
+      });
+    });
+
+    function timeToMinutes(timeStr) {
+      const [h, m] = timeStr.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function calcularTurnoYBloque(dateObj) {
+      const currentMin = dateObj.getHours() * 60 + dateObj.getMinutes();
+      for (let b of HORARIOS_BLOQUES) {
+        const minInicio = timeToMinutes(b.inicio);
+        const minFin = timeToMinutes(b.fin);
+        if (minInicio <= minFin) {
+          if (currentMin >= minInicio && currentMin <= minFin) return { turno: b.turno, bloque: b.bloque, esValido: true };
+        } else {
+          if (currentMin >= minInicio || currentMin <= minFin) return { turno: b.turno, bloque: b.bloque, esValido: true };
+        }
+      }
+      return { turno: "Fuera de Turno", bloque: "Fuera de Bloque", esValido: false };
+    }
+
+    // Solo visual: minutos que le quedan al bloque en curso (0 si no hay bloque vigente)
+    const ANDON_CIERRE_MIN = 10;
+    function minutosRestantesBloque(dateObj) {
+      const currentMin = dateObj.getHours() * 60 + dateObj.getMinutes();
+      for (let b of HORARIOS_BLOQUES) {
+        const minInicio = timeToMinutes(b.inicio);
+        const minFin = timeToMinutes(b.fin);
+        const dentro = minInicio <= minFin
+          ? (currentMin >= minInicio && currentMin <= minFin)
+          : (currentMin >= minInicio || currentMin <= minFin);
+        if (dentro) return (minFin - currentMin + 1440) % 1440;
+      }
+      return 0;
+    }
+
+    function actualizarReloj() {
+      const now = new Date();
+      const fechaStr = now.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const horaStr = now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+      
+      document.getElementById('auto-fechahora').textContent = `${fechaStr} ${horaStr}`;
+      currentTurnoBloque = calcularTurnoYBloque(now);
+      document.getElementById('auto-turno-bloque').textContent = `${currentTurnoBloque.turno} - ${currentTurnoBloque.bloque}`;
+
+      const andonBadge = document.getElementById('andon-status');
+      const andonText = document.getElementById('andon-text');
+
+      // Andon visual: verde = en bloque, amarillo = el bloque cierra pronto, rojo = fuera de bloque
+      let andonEstado = 'bad';
+      if (currentTurnoBloque.esValido) {
+        const restan = minutosRestantesBloque(now);
+        if (restan <= ANDON_CIERRE_MIN) {
+          andonEstado = 'soon';
+          andonText.textContent = `Cierra en ${restan} min`;
+        } else {
+          andonEstado = 'ok';
+          andonText.textContent = `${currentTurnoBloque.turno} Activo`;
+        }
+      } else {
+        andonText.textContent = 'Fuera de Bloque';
+      }
+      andonBadge.className = 'andon-badge ' + andonEstado;
+      document.getElementById('auto-turno-bloque').className = 'form-control auto-field st-' + andonEstado;
+      actualizarStandby(now, andonEstado);
+    }
+
+    function initFormControls() {
+      const cfg = getStoredConfig();
+
+      const selProv = document.getElementById('select-proveedor');
+      selProv.innerHTML = '<option value="">Seleccione Proveedor...</option>';
+      cfg.proveedores.forEach(p => selProv.innerHTML += `<option value="${p}">${p}</option>`);
+
+      const selPorton = document.getElementById('select-porton');
+      selPorton.innerHTML = '<option value="">Seleccione Portón...</option>';
+      cfg.portones.forEach(pt => selPorton.innerHTML += `<option value="${pt}">${pt}</option>`);
+
+      const containerInc = document.getElementById('container-incidencias');
+      containerInc.innerHTML = '';
+      DEFAULT_INCIDENCIAS.forEach(inc => {
+        containerInc.innerHTML += `
+          <label class="checkbox-tile">
+            <input type="checkbox" name="incidencias" value="${inc}" onchange="toggleOtroRequirement()">
+            <span class="tile-text">${inc}</span>
+          </label>
+        `;
+      });
+    }
+
+    function toggleOtroRequirement() {
+      const checkboxes = document.querySelectorAll('input[name="incidencias"]:checked');
+      let tieneOtro = false;
+      checkboxes.forEach(cb => { if(cb.value === "Otro") tieneOtro = true; });
+      const obsLbl = document.getElementById('obs-required-lbl');
+      const obsInput = document.getElementById('input-observaciones');
+      obsLbl.style.display = tieneOtro ? 'inline' : 'none';
+      obsInput.required = tieneOtro;
+    }
+
+    document.getElementById('form-recepcion').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const porton = document.getElementById('select-porton').value;
+      const proveedor = document.getElementById('select-proveedor').value;
+      const cantPallets = parseInt(document.getElementById('cant-pallets').value) || 0;
+      const cantRacks = parseInt(document.getElementById('cant-racks').value) || 0;
+      const observaciones = document.getElementById('input-observaciones').value.trim();
+
+      const incidenciasSeleccionadas = [];
+      document.querySelectorAll('input[name="incidencias"]:checked').forEach(cb => incidenciasSeleccionadas.push(cb.value));
+
+      const now = new Date();
+      const newRecord = {
+        id_recepcion: 'REC-' + Date.now() + '-' + Math.floor(Math.random()*1000),
+        fecha_display: now.toLocaleDateString('es-AR') + ' ' + now.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'}),
+        porton,
+        proveedor,
+        turno: currentTurnoBloque.turno,
+        bloque: currentTurnoBloque.bloque,
+        fuera_de_bloque: !currentTurnoBloque.esValido,
+        cant_pallets: cantPallets,
+        cant_racks: cantRacks,
+        incidencias: incidenciasSeleccionadas,
+        observaciones,
+        foto: capturedImageBase64,
+        estado_sincronizacion: 'PENDIENTE_LOCAL'
+      };
+
+      const records = getStoredRecords();
+      records.unshift(newRecord);
+      saveRecords(records);
+
+      // Visual: animación de guardado (el formulario se limpia recién cuando termina)
+      const animGuardado = iniciarAnimacionGuardado(newRecord);
+
+      showToast("🚀 Guardado localmente. Sincronizando...");
+
+      // Intentar sincronizar inmediatamente con la nube
+      if (!APPS_SCRIPT_URL.includes("PEGA_AQUÍ")) {
+        try {
+          await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newRecord)
+          });
+          newRecord.estado_sincronizacion = 'SINCRONIZADO';
+          saveRecords(records);
+          showToast("✅ Guardado y sincronizado en Google Sheets");
+        } catch (err) {
+          showToast("⚠️ Guardado local (Sin conexión con la nube)");
+        }
+      } else {
+        showToast("✅ Guardado localmente");
+      }
+      
+      await animGuardado;
+
+      document.getElementById('form-recepcion').reset();
+      document.getElementById('cant-pallets').value = "0";
+      document.getElementById('cant-racks').value = "0";
+      capturedImageBase64 = null;
+      document.getElementById('preview-container').style.display = 'none';
+      toggleOtroRequirement();
+      actualizarReloj();
+      finalizarAnimacionGuardado();
+    });
+
+    // Escapa texto libre (observaciones, proveedor, etc.) antes de pintarlo con innerHTML
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function renderHistorial() {
+      const records = getStoredRecords();
+      const container = document.getElementById('lista-historial');
+      const filtro = document.getElementById('filtro-historial').value.toLowerCase();
+      container.innerHTML = '';
+
+      const filtrados = records.filter(r => r.proveedor.toLowerCase().includes(filtro) || r.porton.toLowerCase().includes(filtro));
+
+      if (filtrados.length === 0) {
+        container.innerHTML = '<p class="empty-state">No hay registros guardados.</p>';
+        return;
+      }
+
+      filtrados.forEach(r => {
+        const hasInc = r.incidencias && r.incidencias.length > 0;
+        const estado = (hasInc || r.fuera_de_bloque) ? 'bad' : 'ok';
+        const incTags = hasInc ? r.incidencias.map(i => `<span class="tag-incidencia">${esc(i)}</span>`).join('') : '<span class="tag-ok-inline">Sin incidencias</span>';
+        const fotoHtml = r.foto ? `<figure class="record-photo"><img src="${r.foto}" alt="Evidencia fotográfica" loading="lazy"><figcaption>Evidencia fotográfica</figcaption></figure>` : '';
+        const syncBadge = r.estado_sincronizacion === 'SINCRONIZADO'
+          ? '<span class="chip sync-status sync-ok">Sincronizado</span>'
+          : '<span class="chip sync-status sync-pending">Pendiente nube</span>';
+        const bloqueBadge = r.fuera_de_bloque
+          ? '<span class="chip chip-bad">Fuera de bloque</span>'
+          : '<span class="chip chip-ok">En bloque</span>';
+
+        container.innerHTML += `
+          <article class="record-card st-${estado} ${hasInc ? 'has-incidencia' : ''}">
+            <div class="record-header">
+              <span class="record-time">${esc(r.fecha_display)}</span>
+              <span class="chip">${esc(r.porton)}</span>
+            </div>
+            <div class="record-title">${esc(r.proveedor)}</div>
+            <div class="record-metrics">
+              <div class="metric"><span class="metric-val">${esc(r.cant_pallets)}</span><span class="metric-lbl">Pallets</span></div>
+              <div class="metric"><span class="metric-val">${esc(r.cant_racks)}</span><span class="metric-lbl">Racks</span></div>
+            </div>
+            <div class="record-shift">${esc(r.turno)} · ${esc(r.bloque)}</div>
+            <div class="record-flags">${bloqueBadge}${syncBadge}</div>
+            <div class="record-inc">${incTags}</div>
+            ${r.observaciones ? `<div class="record-note"><b>Observaciones</b>${esc(r.observaciones)}</div>` : ''}
+            ${fotoHtml}
+          </article>
+        `;
+      });
+    }
+
+    document.getElementById('filtro-historial').addEventListener('input', renderHistorial);
+
+    function renderDashboard() {
+      const records = getStoredRecords();
+      let totalPallets = 0, totalRacks = 0, totalIncidenciasCount = 0;
+      const incMap = {}, provIncMap = {};
+
+      records.forEach(r => {
+        totalPallets += r.cant_pallets;
+        totalRacks += r.cant_racks;
+        if (r.incidencias && r.incidencias.length > 0) {
+          totalIncidenciasCount += r.incidencias.length;
+          provIncMap[r.proveedor] = (provIncMap[r.proveedor] || 0) + r.incidencias.length;
+          r.incidencias.forEach(inc => { incMap[inc] = (incMap[inc] || 0) + 1; });
+        }
+      });
+
+      document.getElementById('kpi-total-recepciones').textContent = records.length;
+      document.getElementById('kpi-total-pallets').textContent = totalPallets;
+      document.getElementById('kpi-total-racks').textContent = totalRacks;
+      document.getElementById('kpi-total-incidencias').textContent = totalIncidenciasCount;
+
+      let topInc = "-", maxIncVal = 0;
+      for (let k in incMap) {
+        if (incMap[k] > maxIncVal) { maxIncVal = incMap[k]; topInc = `${k} (${maxIncVal})`; }
+      }
+      document.getElementById('kpi-top-incidencia').textContent = topInc;
+
+      let topProv = "-", maxProvVal = 0;
+      for (let k in provIncMap) {
+        if (provIncMap[k] > maxProvVal) { maxProvVal = provIncMap[k]; topProv = `${k} (${maxProvVal})`; }
+      }
+      document.getElementById('kpi-top-proveedor-inc').textContent = topProv;
+    }
+
+    document.getElementById('btn-valida-pin').addEventListener('click', () => {
+      const pin = document.getElementById('input-pin').value;
+      const cfg = getStoredConfig();
+      if (pin === cfg.pin) {
+        document.getElementById('pin-block').style.display = 'none';
+        document.getElementById('config-panel').style.display = 'block';
+        document.getElementById('cfg-proveedores').value = cfg.proveedores.join('\n');
+        document.getElementById('cfg-portones').value = cfg.portones.join('\n');
+      } else {
+        showToast("❌ PIN incorrecto");
+      }
+    });
+
+    document.getElementById('btn-save-cfg').addEventListener('click', () => {
+      const provs = document.getElementById('cfg-proveedores').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const ports = document.getElementById('cfg-portones').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const cfg = getStoredConfig();
+      cfg.proveedores = provs;
+      cfg.portones = ports;
+      localStorage.setItem('sril_config', JSON.stringify(cfg));
+      initFormControls();
+      showToast("✅ Configuración actualizada");
+    });
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const records = getStoredRecords();
+      if(records.length === 0) return showToast("No hay registros para exportar");
+      let csv = "ID_Recepcion,Fecha_Hora,Porton,Proveedor,Turno,Bloque,Fuera_De_Bloque,Pallets,Racks,Incidencias,Observaciones,Estado_Sync\n";
+      records.forEach(r => {
+        const incs = r.incidencias ? r.incidencias.join(';') : '';
+        const obs = r.observaciones ? r.observaciones.replace(/"/g, '""') : '';
+        csv += `"${r.id_recepcion}","${r.fecha_display}","${r.porton}","${r.proveedor}","${r.turno}","${r.bloque}","${r.fuera_de_bloque}",${r.cant_pallets},${r.cant_racks},"${incs}","${obs}","${r.estado_sincronizacion}"\n`;
+      });
+      downloadFile(csv, `SRIL_Export_${Date.now()}.csv`, 'text/csv');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const records = getStoredRecords();
+      const cfg = getStoredConfig();
+      downloadFile(JSON.stringify({ config: cfg, recepciones: records }, null, 2), `SRIL_Backup_${Date.now()}.json`, 'application/json');
+    });
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => { t.classList.remove('show'); }, 3000);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initFormControls();
+      actualizarReloj();
+      setInterval(actualizarReloj, 10000);
+    });
+
+    // ==========================================================
+    // Añadidos visuales: tema claro/oscuro, Modo Espera y animación de guardado.
+    // No leen ni escriben nada de la sincronización; solo 'sril_theme' en localStorage.
+    // ==========================================================
+
+    // ---- Tema (oscuro por defecto). Preferencia: localStorage 'sril_theme' ----
+    function aplicarTema(tema) {
+      document.documentElement.setAttribute('data-theme', tema);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', tema === 'light' ? '#10141A' : '#000000');
+      const btn = document.getElementById('btn-theme');
+      if (btn) btn.setAttribute('aria-label', tema === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro');
+    }
+
+    function toggleTema() {
+      const root = document.documentElement;
+      const nuevo = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      root.classList.add('theme-anim');
+      aplicarTema(nuevo);
+      try { localStorage.setItem('sril_theme', nuevo); } catch (e) { /* sin almacenamiento disponible */ }
+      setTimeout(() => root.classList.remove('theme-anim'), 350);
+    }
+
+    document.getElementById('btn-theme').addEventListener('click', toggleTema);
+    aplicarTema(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+
+    // ---- Modo Espera (pantalla de inicio) ----
+    function fmtDuracion(min) {
+      return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`;
+    }
+
+    function proximoBloque(dateObj) {
+      const currentMin = dateObj.getHours() * 60 + dateObj.getMinutes();
+      let mejor = null;
+      for (let b of HORARIOS_BLOQUES) {
+        const enMin = (timeToMinutes(b.inicio) - currentMin + 1440) % 1440;
+        if (enMin > 0 && (!mejor || enMin < mejor.enMin)) mejor = { turno: b.turno, bloque: b.bloque, inicio: b.inicio, enMin };
+      }
+      return mejor;
+    }
+
+    function actualizarStandby(now, andonEstado) {
+      const box = document.getElementById('standby-andon');
+      if (!box) return;
+      box.className = 'standby-andon st-' + andonEstado;
+
+      const t = currentTurnoBloque;
+      let titulo, turno, etiqueta, valor;
+      if (andonEstado === 'bad') {
+        const pb = proximoBloque(now);
+        titulo = 'Fuera de bloque';
+        turno = 'Los registros se marcan fuera de hora';
+        etiqueta = pb ? `Abre ${pb.inicio}` : 'Próximo bloque';
+        valor = pb ? `En ${fmtDuracion(pb.enMin)}` : '--';
+      } else {
+        const def = HORARIOS_BLOQUES.find(x => x.turno === t.turno && x.bloque === t.bloque);
+        titulo = andonEstado === 'soon' ? 'Bloque por cerrar' : 'Listo para operar';
+        turno = `${t.turno} · ${t.bloque}`;
+        etiqueta = def ? `Cierra ${def.fin}` : 'Cierre';
+        valor = `Faltan ${fmtDuracion(minutosRestantesBloque(now))}`;
+      }
+
+      document.getElementById('standby-title').textContent = titulo;
+      document.getElementById('standby-shift').textContent = turno;
+      document.getElementById('standby-next-label').textContent = etiqueta;
+      document.getElementById('standby-next-value').textContent = valor;
+      document.getElementById('standby-clock').textContent = now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+      document.getElementById('standby-date').textContent = now.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+    }
+
+    // Resumen del día: se calcula al abrir Inicio y tras guardar (no en cada tic del reloj)
+    function renderStandbyResumen() {
+      const hoy = new Date().toLocaleDateString('es-AR');
+      const records = getStoredRecords();
+      let n = 0, pal = 0, rac = 0, inc = 0, pend = 0;
+      records.forEach(r => {
+        if (r.estado_sincronizacion === 'PENDIENTE_LOCAL') pend++;
+        if (String(r.fecha_display).split(' ')[0] !== hoy) return;
+        n++;
+        pal += Number(r.cant_pallets) || 0;
+        rac += Number(r.cant_racks) || 0;
+        inc += r.incidencias ? r.incidencias.length : 0;
+      });
+      document.getElementById('sb-recepciones').textContent = n;
+      document.getElementById('sb-pallets').textContent = pal;
+      document.getElementById('sb-racks').textContent = rac;
+      document.getElementById('sb-incidencias').textContent = inc;
+
+      const chip = document.getElementById('sb-sync');
+      chip.className = 'chip ' + (pend ? 'chip-soon' : 'chip-ok');
+      chip.textContent = pend ? `${pend} pendiente${pend === 1 ? '' : 's'} de nube` : 'Todo sincronizado';
+
+      const ult = records[0];
+      document.getElementById('sb-last').textContent = ult ? `Última: ${ult.proveedor} · ${ult.porton} · ${ult.fecha_display}` : 'Aún no hay recepciones';
+    }
+
+    document.getElementById('btn-nueva-recepcion').addEventListener('click', () => {
+      document.querySelector('.nav-btn[data-tab="tab-registro"]').click();
+      window.scrollTo(0, 0);
+    });
+
+    document.querySelector('.nav-btn[data-tab="tab-inicio"]').addEventListener('click', () => {
+      renderStandbyResumen();
+      window.scrollTo(0, 0);
+    });
+
+    window.addEventListener('DOMContentLoaded', renderStandbyResumen);
+
+    // ---- Animación de guardado ----
+    const ANIM_GUARDADO_MS = 1800;       // duración del autoelevador cruzando la pantalla
+    const ANIM_GUARDADO_MAX_MS = 8000;   // tope: si la nube demora, el modal nunca bloquea más que esto
+    let animGuardadoActiva = false;
+    let animGuardadoTope = null;
+
+    function iniciarAnimacionGuardado(registro) {
+      const ov = document.getElementById('save-overlay');
+      const btn = document.querySelector('#form-recepcion button[type="submit"]');
+      if (btn) btn.disabled = true;      // evita un segundo envío mientras se procesa
+      document.getElementById('save-sub').textContent = `${registro.proveedor} · ${registro.cant_pallets} pallets · ${registro.cant_racks} racks`;
+      animGuardadoActiva = true;
+      ov.classList.remove('run');
+      ov.classList.add('show');
+      void ov.offsetWidth;               // reinicia las animaciones CSS
+      ov.classList.add('run');
+      clearTimeout(animGuardadoTope);
+      animGuardadoTope = setTimeout(finalizarAnimacionGuardado, ANIM_GUARDADO_MAX_MS);
+      return new Promise(resolve => setTimeout(() => {
+        if (animGuardadoActiva) document.getElementById('save-sub').textContent = 'Esperando respuesta de la nube…';
+        resolve();
+      }, ANIM_GUARDADO_MS));
+    }
+
+    function finalizarAnimacionGuardado() {
+      clearTimeout(animGuardadoTope);
+      const btn = document.querySelector('#form-recepcion button[type="submit"]');
+      if (btn) btn.disabled = false;
+      if (!animGuardadoActiva) return;
+      animGuardadoActiva = false;
+      document.getElementById('save-overlay').classList.remove('show', 'run');
+      document.querySelector('.nav-btn[data-tab="tab-inicio"]').click();   // vuelve al Modo Espera
+      window.scrollTo(0, 0);
+    }
+
+  </script>
+</body>
+</html>
